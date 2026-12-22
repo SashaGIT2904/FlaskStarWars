@@ -1,51 +1,59 @@
-"""
-This module takes care of starting the API Server, Loading the DB and Adding the endpoints
-"""
+"""Application factory: configuration, extensions and error handling."""
 import os
-from flask import Flask, request, jsonify, url_for
-from flask_migrate import Migrate
-from flask_swagger import swagger
+
+from flask import Flask, jsonify
 from flask_cors import CORS
-from utils import APIException, generate_sitemap
+from flask_jwt_extended import JWTManager
+from flask_migrate import Migrate
+from werkzeug.exceptions import HTTPException
+
 from admin import setup_admin
-from models import db, User
-#from models import Person
+from api import api
+from models import db
+from seed import seed_command
+from utils import APIException
 
-app = Flask(__name__)
-app.url_map.strict_slashes = False
 
-db_url = os.getenv("DATABASE_URL")
-if db_url is not None:
-    app.config['SQLALCHEMY_DATABASE_URI'] = db_url.replace("postgres://", "postgresql://")
-else:
-    app.config['SQLALCHEMY_DATABASE_URI'] = "sqlite:////tmp/test.db"
-app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+def database_url():
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        # Relative SQLite paths live in Flask's instance folder.
+        return "sqlite:///starwars.db"
+    # Some hosts still provide the scheme SQLAlchemy no longer accepts.
+    return url.replace("postgres://", "postgresql://", 1)
 
-MIGRATE = Migrate(app, db)
-db.init_app(app)
-CORS(app)
-setup_admin(app)
 
-# Handle/serialize errors like a JSON object
-@app.errorhandler(APIException)
-def handle_invalid_usage(error):
-    return jsonify(error.to_dict()), error.status_code
+def create_app(config=None):
+    app = Flask(__name__)
+    app.url_map.strict_slashes = False
+    app.config.update(
+        SQLALCHEMY_DATABASE_URI=database_url(),
+        SQLALCHEMY_TRACK_MODIFICATIONS=False,
+        JWT_SECRET_KEY=os.getenv("JWT_SECRET_KEY"),
+    )
+    app.config.update(config or {})
 
-# generate sitemap with all your endpoints
-@app.route('/')
-def sitemap():
-    return generate_sitemap(app)
+    if not app.config["JWT_SECRET_KEY"]:
+        raise RuntimeError("JWT_SECRET_KEY is not set. See .env.example.")
 
-@app.route('/user', methods=['GET'])
-def handle_hello():
+    db.init_app(app)
+    Migrate(app, db)
+    JWTManager(app)
+    CORS(app, origins=os.getenv("CORS_ORIGINS", "*").split(","))
 
-    response_body = {
-        "msg": "Hello, this is your GET /user response "
-    }
+    # Flask-Admin has no login of its own, so it stays off unless requested.
+    if os.getenv("ENABLE_ADMIN") == "1":
+        setup_admin(app)
 
-    return jsonify(response_body), 200
+    app.register_blueprint(api)
+    app.cli.add_command(seed_command)
 
-# this only runs if `$ python src/app.py` is executed
-if __name__ == '__main__':
-    PORT = int(os.environ.get('PORT', 3000))
-    app.run(host='0.0.0.0', port=PORT, debug=False)
+    @app.errorhandler(APIException)
+    def handle_api_error(error):
+        return jsonify(error.to_dict()), error.status_code
+
+    @app.errorhandler(HTTPException)
+    def handle_http_error(error):
+        return jsonify({"message": error.description}), error.code
+
+    return app
