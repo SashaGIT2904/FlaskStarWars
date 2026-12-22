@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      FLASK_APP: src/app.py
+      JWT_SECRET_KEY: ci-only-value-0123456789-0123456789
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pipenv && pipenv install --deploy --dev
+      - run: pipenv run flake8 src tests
+      - run: pipenv run pytest
+      # Checks that the migrations work on PostgreSQL and match the models.
+      - run: pipenv run flask db upgrade && pipenv run flask db check
+      - run: pipenv run flask seed
