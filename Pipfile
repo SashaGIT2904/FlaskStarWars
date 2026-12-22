@@ -3,30 +3,29 @@ name = "pypi"
 url = "https://pypi.org/simple"
 verify_ssl = true
 
-[dev-packages]
-
 [packages]
 flask = "*"
-sqlalchemy = "*"
-flask-sqlalchemy = "*"
-flask-migrate = "==4.0.5"
-flask-swagger = "==0.2.14"
-psycopg2-binary = "*"
-python-dotenv = "==1.0.0"
-mysqlclient = "==2.2.0"
-flask-cors = "==4.0.0"
-gunicorn = "*"
 flask-admin = "==1.6.1"
+flask-cors = "*"
+flask-jwt-extended = "*"
+flask-migrate = "*"
+flask-sqlalchemy = "*"
+gunicorn = "*"
+psycopg = {extras = ["binary"], version = "*"}
+python-dotenv = "*"
+sqlalchemy = ">=2.1"
 wtforms = "==3.0.1"
-eralchemy2 = "*"
+
+[dev-packages]
+flake8 = "*"
+pytest = "*"
 
 [requires]
 python_version = "3.13"
 
 [scripts]
-start="flask run -p 3000 -h 0.0.0.0"
-init="flask db init"
-migrate="flask db migrate"
-upgrade="flask db upgrade"
-diagram = "eralchemy2 -i 'postgresql://gitpod:postgres@localhost:5432/example' -o diagram.png"
-deploy="echo 'Please follow this 3 steps to deploy: https://start.4geeksacademy.com/deploy/render' "
+start = "flask run -p 3000"
+migrate = "flask db migrate"
+upgrade = "flask db upgrade"
+seed = "flask seed"
+test = "pytest"

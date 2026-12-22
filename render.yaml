@@ -4,10 +4,10 @@
 services:
   - type: web # valid values: https://render.com/docs/yaml-spec#type
     region: ohio
-    name: flask-rest-hello
+    name: star-wars-api
     env: python # valid values: https://render.com/docs/yaml-spec#environment
     buildCommand: "./render_build.sh"
-    startCommand: "gunicorn wsgi --chdir ./src/"
+    startCommand: "pipenv run gunicorn wsgi --chdir ./src/"
     plan: free # optional; defaults to starter
     numInstances: 1
     envVars:
@@ -15,10 +15,10 @@ services:
         value: /
       - key: FLASK_APP
         value: src/app.py
-      - key: DEBUG
-        value: TRUE
       - key: PYTHON_VERSION
-        value: 3.10.6
+        value: 3.13.5
+      - key: JWT_SECRET_KEY
+        generateValue: true
       - key: DATABASE_URL # Render PostgreSQL database
         fromDatabase:
           name: flask-rest-42170

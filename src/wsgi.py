@@ -1,7 +1,7 @@
-# This file was created to run the application on heroku using gunicorn.
-# Read more about it here: https://devcenter.heroku.com/articles/python-gunicorn
+"""Production entry point: gunicorn wsgi --chdir ./src/"""
+from app import create_app
 
-from app import app as application
+application = create_app()
 
 if __name__ == "__main__":
     application.run()
